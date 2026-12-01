@@ -232,6 +232,6 @@ fun SettingsScreen(
                 showArrow = true,
                 onClick = onNavigateToAbout
             )
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(110.dp).navigationBarsPadding())
         }
 }

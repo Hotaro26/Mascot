@@ -16,10 +16,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.hotaro.mascot.ui.theme.*
 import kotlin.random.Random
 
@@ -27,12 +27,14 @@ import kotlin.random.Random
 fun ColumnScope.PuzzleChallengeView(zenModeEnabled: Boolean, onSnoozeAlarm: () -> Unit, onStopAlarm: () -> Unit) {
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("strict_clock_prefs", Context.MODE_PRIVATE)
-    
+
     val puzzleType = prefs.getString("puzzle_type", "Memory Match") ?: "Memory Match"
-    val puzzleCount = prefs.getInt("puzzle_count", 1)
-    
+    val puzzleDifficulty = prefs.getString("puzzle_difficulty", "Medium") ?: "Medium"
+    val puzzleCount = prefs.getInt("puzzle_count", 1).coerceAtLeast(1)
+
     var puzzlesSolved by remember { mutableStateOf(0) }
-    
+    var alarmStopped by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -46,43 +48,52 @@ fun ColumnScope.PuzzleChallengeView(zenModeEnabled: Boolean, onSnoozeAlarm: () -
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(puzzleType.uppercase(), color = primaryDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = "${puzzleType.uppercase()} • ${puzzleDifficulty.uppercase()}",
+                color = primaryDark,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
             Spacer(modifier = Modifier.height(8.dp))
-            Text("Puzzles solved: $puzzlesSolved / $puzzleCount", color = onSurfaceDark, fontSize = 16.sp)
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // Puzzle Content
-            Box(modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(), contentAlignment = Alignment.Center) {
-                
-                val onPuzzleCompleted: () -> Unit = {
-                    if (puzzlesSolved + 1 >= puzzleCount) {
-                        onStopAlarm()
-                    } else {
-                        puzzlesSolved++
-                    }
-                }
-                
-                when (puzzleType) {
-                    "Memory Match" -> MemoryMatchGame(onSolved = onPuzzleCompleted)
-                    "Sequence" -> SequenceGame(onSolved = onPuzzleCompleted)
-                    "Sliding Puzzle" -> SlidingPuzzleGame(onSolved = onPuzzleCompleted)
-                    "Color Trick" -> ColorTrickGame(onSolved = onPuzzleCompleted)
-                    else -> {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("$puzzleType is coming soon!", color = onSurfaceDark)
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(onClick = onPuzzleCompleted) {
-                                Text("Skip Puzzle")
+            Text(
+                text = "Puzzles solved: $puzzlesSolved / $puzzleCount",
+                color = onSurfaceDark,
+                fontSize = 16.sp
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Puzzle Content - key(puzzlesSolved) ensures each puzzle round starts with fresh state
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                key(puzzlesSolved) {
+                    val onPuzzleCompleted: () -> Unit = {
+                        if (!alarmStopped) {
+                            if (puzzlesSolved + 1 >= puzzleCount) {
+                                alarmStopped = true
+                                puzzlesSolved++
+                                onStopAlarm()
+                            } else {
+                                puzzlesSolved++
                             }
                         }
                     }
+
+                    when (puzzleType) {
+                        "Memory Match" -> MemoryMatchGame(difficulty = puzzleDifficulty, onSolved = onPuzzleCompleted)
+                        "Sequence" -> SequenceGame(difficulty = puzzleDifficulty, onSolved = onPuzzleCompleted)
+                        "Sliding Puzzle" -> SlidingPuzzleGame(difficulty = puzzleDifficulty, onSolved = onPuzzleCompleted)
+                        "Color Trick" -> ColorTrickGame(difficulty = puzzleDifficulty, onSolved = onPuzzleCompleted)
+                        else -> MemoryMatchGame(difficulty = puzzleDifficulty, onSolved = onPuzzleCompleted)
+                    }
                 }
             }
-            
-            Spacer(modifier = Modifier.height(24.dp))
-            
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             if (!zenModeEnabled) {
                 Button(
                     onClick = onSnoozeAlarm,
@@ -100,15 +111,23 @@ fun ColumnScope.PuzzleChallengeView(zenModeEnabled: Boolean, onSnoozeAlarm: () -
 }
 
 @Composable
-fun MemoryMatchGame(onSolved: () -> Unit) {
-    val icons = listOf("🍎", "🍌", "🍉", "🍇", "🍓", "🍒", "🍑", "🍍")
-    // Re-initialize deck only when the composable first enters or after a solve, but here we just need one puzzle per call
-    val deck = remember { (icons + icons).shuffled(Random(System.currentTimeMillis())) }
-    
+fun MemoryMatchGame(difficulty: String = "Medium", onSolved: () -> Unit) {
+    val pairCount = when (difficulty) {
+        "Easy" -> 4
+        "Hard" -> 8
+        else -> 6
+    }
+    val allIcons = listOf("🍎", "🍌", "🍉", "🍇", "🍓", "🍒", "🍑", "🍍")
+    val deck = remember(pairCount) {
+        val chosen = allIcons.take(pairCount)
+        (chosen + chosen).shuffled(Random(System.nanoTime()))
+    }
+
     val flippedIndices = remember { mutableStateListOf<Int>() }
     val matchedIndices = remember { mutableStateListOf<Int>() }
     var isProcessing by remember { mutableStateOf(false) }
-    
+    var hasTriggeredSolved by remember { mutableStateOf(false) }
+
     LaunchedEffect(flippedIndices.size) {
         if (flippedIndices.size == 2) {
             isProcessing = true
@@ -118,39 +137,59 @@ fun MemoryMatchGame(onSolved: () -> Unit) {
                 matchedIndices.add(first)
                 matchedIndices.add(second)
                 flippedIndices.clear()
-                if (matchedIndices.size == deck.size) {
-                    delay(500)
+                if (matchedIndices.size == deck.size && !hasTriggeredSolved) {
+                    hasTriggeredSolved = true
+                    delay(350)
                     onSolved()
                 }
             } else {
-                delay(800)
+                delay(650)
                 flippedIndices.clear()
             }
             isProcessing = false
         }
     }
-    
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(4),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier.fillMaxSize()
     ) {
-        items(deck.size) { index ->
-            val isFlipped = flippedIndices.contains(index) || matchedIndices.contains(index)
-            val isMatched = matchedIndices.contains(index)
-            
-            Box(
-                modifier = Modifier
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (isMatched) primaryContainerDark else if (isFlipped) surfaceVariantDark else primaryDark)
-                    .clickable(enabled = !isFlipped && !isProcessing) {
-                        flippedIndices.add(index)
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                if (isFlipped) {
-                    Text(deck[index], fontSize = 28.sp)
+        Text(
+            text = "Pairs matched: ${matchedIndices.size / 2} / $pairCount",
+            color = onSurfaceVariantDark,
+            fontSize = 14.sp
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(4),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.widthIn(max = 320.dp)
+        ) {
+            items(deck.size) { index ->
+                val isFlipped = flippedIndices.contains(index) || matchedIndices.contains(index)
+                val isMatched = matchedIndices.contains(index)
+
+                Box(
+                    modifier = Modifier
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            when {
+                                isMatched -> primaryContainerDark
+                                isFlipped -> surfaceVariantDark
+                                else -> primaryDark
+                            }
+                        )
+                        .clickable(enabled = !isFlipped && !isProcessing && !hasTriggeredSolved) {
+                            flippedIndices.add(index)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isFlipped) {
+                        Text(deck[index], fontSize = 26.sp)
+                    }
                 }
             }
         }
@@ -158,42 +197,56 @@ fun MemoryMatchGame(onSolved: () -> Unit) {
 }
 
 @Composable
-fun SequenceGame(onSolved: () -> Unit) {
-    val sequenceLength = 5
+fun SequenceGame(difficulty: String = "Medium", onSolved: () -> Unit) {
+    val sequenceLength = when (difficulty) {
+        "Easy" -> 4
+        "Hard" -> 7
+        else -> 5
+    }
     var sequence by remember { mutableStateOf(List(sequenceLength) { Random.nextInt(9) }) }
     var userIndex by remember { mutableStateOf(0) }
     var showingSequence by remember { mutableStateOf(true) }
     var activeIndex by remember { mutableStateOf(-1) }
+    var tappedFeedbackIndex by remember { mutableStateOf(-1) }
     var isError by remember { mutableStateOf(false) }
+    var hasTriggeredSolved by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(sequence, isError) {
+        if (hasTriggeredSolved) return@LaunchedEffect
         if (isError) {
             delay(500)
             isError = false
             sequence = List(sequenceLength) { Random.nextInt(9) }
+            return@LaunchedEffect
         }
-        
+
         showingSequence = true
         userIndex = 0
-        delay(1000)
+        delay(700)
         for (index in sequence) {
             activeIndex = index
-            delay(500)
+            delay(450)
             activeIndex = -1
-            delay(200)
+            delay(180)
         }
         showingSequence = false
     }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            if (showingSequence) "Watch carefully..." else "Repeat the sequence!", 
-            color = onSurfaceDark, 
-            fontSize = 18.sp, 
+            text = when {
+                hasTriggeredSolved -> "Completed!"
+                isError -> "Wrong tile! Watch again..."
+                showingSequence -> "Watch carefully..."
+                else -> "Repeat the sequence ($userIndex / $sequenceLength)"
+            },
+            color = if (isError) errorDark else onSurfaceDark,
+            fontSize = 17.sp,
             fontWeight = FontWeight.Medium
         )
-        Spacer(modifier = Modifier.height(24.dp))
-        
+        Spacer(modifier = Modifier.height(20.dp))
+
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -201,22 +254,35 @@ fun SequenceGame(onSolved: () -> Unit) {
             modifier = Modifier.width(240.dp)
         ) {
             items(9) { index ->
-                val isActive = index == activeIndex
+                val isActive = index == activeIndex || index == tappedFeedbackIndex
                 val color by animateColorAsState(
-                    targetValue = if (isError) errorDark else if (isActive) primaryContainerDark else primaryDark,
+                    targetValue = when {
+                        isError -> errorDark
+                        isActive -> primaryContainerDark
+                        else -> primaryDark
+                    },
                     label = "color"
                 )
-                
+
                 Box(
                     modifier = Modifier
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(color)
-                        .clickable(enabled = !showingSequence && !isError) {
-                            if (index == sequence[userIndex]) {
+                        .clickable(enabled = !showingSequence && !isError && !hasTriggeredSolved) {
+                            if (userIndex < sequence.size && index == sequence[userIndex]) {
                                 userIndex++
-                                if (userIndex == sequenceLength) {
-                                    onSolved()
+                                scope.launch {
+                                    tappedFeedbackIndex = index
+                                    delay(180)
+                                    if (tappedFeedbackIndex == index) tappedFeedbackIndex = -1
+                                }
+                                if (userIndex >= sequenceLength && !hasTriggeredSolved) {
+                                    hasTriggeredSolved = true
+                                    scope.launch {
+                                        delay(250)
+                                        onSolved()
+                                    }
                                 }
                             } else {
                                 isError = true
@@ -229,51 +295,77 @@ fun SequenceGame(onSolved: () -> Unit) {
 }
 
 @Composable
-fun SlidingPuzzleGame(onSolved: () -> Unit) {
-    var board by remember { mutableStateOf(generateSolvableSlidingPuzzle()) }
-    
+fun SlidingPuzzleGame(difficulty: String = "Medium", onSolved: () -> Unit) {
+    val scrambleMoves = when (difficulty) {
+        "Easy" -> 25
+        "Hard" -> 120
+        else -> 60
+    }
+    var board by remember { mutableStateOf(generateSolvableSlidingPuzzle(scrambleMoves)) }
+    var moves by remember { mutableStateOf(0) }
+    var hasTriggeredSolved by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Order the numbers 1 to 8", color = onSurfaceDark, fontSize = 18.sp)
-        Spacer(modifier = Modifier.height(24.dp))
-        
+        Text("Order the numbers 1 to 8", color = onSurfaceDark, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text("Moves: $moves", color = onSurfaceVariantDark, fontSize = 13.sp)
+        Spacer(modifier = Modifier.height(18.dp))
+
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.width(260.dp)
         ) {
             items(board.size) { index ->
                 val num = board[index]
                 val isEmpty = num == 8
-                
+                val isInCorrectSlot = !isEmpty && num == index
+
                 Box(
                     modifier = Modifier
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isEmpty) surfaceDark else primaryDark)
-                        .clickable(enabled = !isEmpty) {
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            when {
+                                isEmpty -> surfaceVariantDark.copy(alpha = 0.25f)
+                                isInCorrectSlot -> primaryContainerDark
+                                else -> primaryDark
+                            }
+                        )
+                        .clickable(enabled = !isEmpty && !hasTriggeredSolved) {
                             val emptyIndex = board.indexOf(8)
-                            // Check if adjacent
                             val isAdjacent = (index == emptyIndex - 1 && emptyIndex % 3 != 0) ||
-                                             (index == emptyIndex + 1 && emptyIndex % 3 != 2) ||
-                                             (index == emptyIndex - 3) ||
-                                             (index == emptyIndex + 3)
-                            
+                                (index == emptyIndex + 1 && emptyIndex % 3 != 2) ||
+                                (index == emptyIndex - 3) ||
+                                (index == emptyIndex + 3)
+
                             if (isAdjacent) {
                                 val newBoard = board.toMutableList()
                                 newBoard[emptyIndex] = num
                                 newBoard[index] = 8
                                 board = newBoard
-                                
-                                if (board == listOf(0, 1, 2, 3, 4, 5, 6, 7, 8)) {
-                                    onSolved()
+                                moves++
+
+                                if (board == listOf(0, 1, 2, 3, 4, 5, 6, 7, 8) && !hasTriggeredSolved) {
+                                    hasTriggeredSolved = true
+                                    scope.launch {
+                                        delay(300)
+                                        onSolved()
+                                    }
                                 }
                             }
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     if (!isEmpty) {
-                        Text((num + 1).toString(), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = onPrimaryDark)
+                        Text(
+                            text = (num + 1).toString(),
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isInCorrectSlot) onPrimaryContainerDark else onPrimaryDark
+                        )
                     }
                 }
             }
@@ -281,84 +373,95 @@ fun SlidingPuzzleGame(onSolved: () -> Unit) {
     }
 }
 
-fun generateSolvableSlidingPuzzle(): List<Int> {
+fun generateSolvableSlidingPuzzle(scrambleMoves: Int = 60): List<Int> {
     val current = (0..8).toMutableList()
     var emptyIndex = 8
+    var lastEmptyIndex = -1
     val moves = listOf(-1, 1, -3, 3)
-    
-    // Scramble by making 100 random valid moves
-    for (i in 0..100) {
+
+    repeat(scrambleMoves) {
         val validMoves = moves.filter {
             val newIndex = emptyIndex + it
             if (newIndex !in 0..8) false
+            else if (newIndex == lastEmptyIndex) false
             else if (emptyIndex % 3 == 0 && it == -1) false
             else if (emptyIndex % 3 == 2 && it == 1) false
             else true
         }
         val move = validMoves.random()
         val swap = emptyIndex + move
-        
+
         val temp = current[emptyIndex]
         current[emptyIndex] = current[swap]
         current[swap] = temp
+        lastEmptyIndex = emptyIndex
         emptyIndex = swap
     }
-    
-    // Ensure it's not accidentally solved
+
     if (current == listOf(0, 1, 2, 3, 4, 5, 6, 7, 8)) {
-        return generateSolvableSlidingPuzzle()
+        return generateSolvableSlidingPuzzle(scrambleMoves)
     }
     return current
 }
 
 @Composable
-fun ColorTrickGame(onSolved: () -> Unit) {
-    val colorPairs = listOf(
-        "RED" to Color(0xFFE57373),
-        "BLUE" to Color(0xFF64B5F6),
-        "GREEN" to Color(0xFF81C784),
-        "YELLOW" to Color(0xFFFFF176)
-    )
-    
-    var targetWord by remember { mutableStateOf(colorPairs.random()) }
-    var targetColor by remember { mutableStateOf(colorPairs.random()) }
-    
-    // Ensure they are different
-    LaunchedEffect(targetWord) {
-        var nextColor = colorPairs.random()
-        while (nextColor == targetWord) {
-            nextColor = colorPairs.random()
-        }
-        targetColor = nextColor
+fun ColorTrickGame(difficulty: String = "Medium", onSolved: () -> Unit) {
+    val requiredScore = when (difficulty) {
+        "Easy" -> 3
+        "Hard" -> 7
+        else -> 5
     }
-    
+    val colorPairs = remember {
+        listOf(
+            "RED" to Color(0xFFE57373),
+            "BLUE" to Color(0xFF64B5F6),
+            "GREEN" to Color(0xFF81C784),
+            "YELLOW" to Color(0xFFFFF176)
+        )
+    }
+
+    var round by remember { mutableStateOf(0) }
+    val roundData = remember(round) {
+        val word = colorPairs.random()
+        val ink = colorPairs.filter { it.first != word.first }.random()
+        val options = colorPairs.shuffled()
+        Triple(word, ink, options)
+    }
+    val targetWord = roundData.first
+    val targetColor = roundData.second
+    val shuffledOptions = roundData.third
+
     var score by remember { mutableStateOf(0) }
-    val requiredScore = 5
-    
+    var isWrongFlash by remember { mutableStateOf(false) }
+    var hasTriggeredSolved by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Tap the INK COLOR, not the word", color = onSurfaceDark, fontSize = 16.sp)
-        Text("Streak: $score / $requiredScore", color = onSurfaceVariantDark, fontSize = 14.sp)
-        
-        Spacer(modifier = Modifier.height(32.dp))
-        
+        Text("Tap the INK COLOR, not the word", color = onSurfaceDark, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = if (isWrongFlash) "Wrong! Streak reset" else "Streak: $score / $requiredScore",
+            color = if (isWrongFlash) errorDark else onSurfaceVariantDark,
+            fontSize = 14.sp
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
         Card(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(12.dp),
             colors = CardDefaults.cardColors(containerColor = surfaceVariantDark)
         ) {
             Text(
                 text = targetWord.first,
                 color = targetColor.second,
-                fontSize = 48.sp,
+                fontSize = 46.sp,
                 fontWeight = FontWeight.Black,
-                modifier = Modifier.padding(32.dp)
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp)
             )
         }
-        
-        Spacer(modifier = Modifier.height(32.dp))
-        
-        // Buttons for the 4 colors
-        val shuffledOptions = remember(targetWord) { colorPairs.shuffled() }
-        
+
+        Spacer(modifier = Modifier.height(24.dp))
+
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -369,17 +472,24 @@ fun ColorTrickGame(onSolved: () -> Unit) {
                 val option = shuffledOptions[index]
                 Button(
                     onClick = {
+                        if (hasTriggeredSolved) return@Button
                         if (option.first == targetColor.first) {
                             score++
+                            isWrongFlash = false
                             if (score >= requiredScore) {
+                                hasTriggeredSolved = true
                                 onSolved()
                             } else {
-                                // Next round
-                                targetWord = colorPairs.random()
+                                round++
                             }
                         } else {
-                            score = 0 // Reset on failure
-                            targetWord = colorPairs.random()
+                            score = 0
+                            isWrongFlash = true
+                            round++
+                            scope.launch {
+                                delay(700)
+                                isWrongFlash = false
+                            }
                         }
                     },
                     modifier = Modifier.height(64.dp),

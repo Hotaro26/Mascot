@@ -1,7 +1,6 @@
 package com.hotaro.mascot.ui
 
 import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -28,7 +27,6 @@ fun PuzzleSettingsScreen(onBack: () -> Unit) {
     var puzzleDifficulty by remember { mutableStateOf(prefs.getString("puzzle_difficulty", "Medium") ?: "Medium") }
     var puzzleCount by remember { mutableStateOf(prefs.getInt("puzzle_count", 1)) }
 
-    BackHandler(onBack = onBack)
 
     Scaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets.systemBars.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal + androidx.compose.foundation.layout.WindowInsetsSides.Top),

@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.hotaro.mascot.ui.theme.*
-import androidx.activity.compose.BackHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
@@ -26,7 +25,6 @@ fun AlarmPreferenceScreen(onBack: () -> Unit) {
     var autoDelete by remember { mutableStateOf(prefs.getBoolean("auto_delete_one_time", false)) }
     var noSwipeConfirm by remember { mutableStateOf(prefs.getBoolean("no_swipe_delete_confirm", false)) }
 
-    BackHandler { onBack() }
 
     Scaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets.systemBars.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal + androidx.compose.foundation.layout.WindowInsetsSides.Top),

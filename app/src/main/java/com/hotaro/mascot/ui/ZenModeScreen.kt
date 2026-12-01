@@ -8,7 +8,6 @@ import android.content.Intent
 import android.provider.Settings
 import android.text.TextUtils
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
@@ -37,7 +36,6 @@ import com.hotaro.mascot.ui.theme.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ZenModeScreen(onBack: () -> Unit) {
-    BackHandler { onBack() }
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("strict_clock_prefs", Context.MODE_PRIVATE)
     

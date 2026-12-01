@@ -166,25 +166,15 @@ val MochaLightColorScheme = lightColorScheme(
     surfaceVariant = androidx.compose.ui.graphics.Color(0xFFF3DFD2)
 )
 
-private object NoRippleTheme : androidx.compose.material.ripple.RippleTheme {
-    @Composable
-    override fun defaultColor(): androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Transparent
-
-    @Composable
-    override fun rippleAlpha(): androidx.compose.material.ripple.RippleAlpha =
-        androidx.compose.material.ripple.RippleAlpha(0f, 0f, 0f, 0f)
-}
-
-private object NoIndication : androidx.compose.foundation.Indication {
-    private class NoIndicationInstance : androidx.compose.foundation.IndicationInstance {
-        override fun androidx.compose.ui.graphics.drawscope.ContentDrawScope.drawIndication() {
+private object NoIndication : androidx.compose.foundation.IndicationNodeFactory {
+    private class NoIndicationNode : androidx.compose.ui.Modifier.Node(), androidx.compose.ui.node.DrawModifierNode {
+        override fun androidx.compose.ui.graphics.drawscope.ContentDrawScope.draw() {
             drawContent()
         }
     }
-    @Composable
-    override fun rememberUpdatedInstance(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.foundation.IndicationInstance {
-        return androidx.compose.runtime.remember { NoIndicationInstance() }
-    }
+    override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.ui.node.DelegatableNode = NoIndicationNode()
+    override fun hashCode(): Int = -1
+    override fun equals(other: Any?): Boolean = other === this
 }
 
 @Composable
@@ -251,12 +241,13 @@ fun StrictClockTheme(
         }
     }
 
+    @Suppress("DEPRECATION")
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material.ripple.LocalRippleTheme provides NoRippleTheme,
+            androidx.compose.material3.LocalRippleConfiguration provides null,
             androidx.compose.foundation.LocalIndication provides NoIndication,
             content = content
         )

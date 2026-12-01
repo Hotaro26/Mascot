@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.shape.CircleShape
 import com.hotaro.mascot.ui.theme.*
 
@@ -33,7 +32,6 @@ fun MathSettingsScreen(onBack: () -> Unit) {
 
     val ops = mathOperations.split(",").filter { it.isNotEmpty() }.toSet()
 
-    BackHandler(onBack = onBack)
 
     Scaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets.systemBars.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal + androidx.compose.foundation.layout.WindowInsetsSides.Top),

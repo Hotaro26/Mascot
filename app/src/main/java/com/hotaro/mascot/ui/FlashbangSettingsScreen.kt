@@ -1,7 +1,6 @@
 package com.hotaro.mascot.ui
 
 import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -54,7 +53,6 @@ fun FlashbangSettingsScreen(onBack: () -> Unit) {
         "#FF00FF" to "Magenta"
     )
 
-    BackHandler(onBack = onBack)
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 

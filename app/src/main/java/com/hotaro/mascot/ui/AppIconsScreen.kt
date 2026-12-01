@@ -32,7 +32,6 @@ data class AppIcon(val id: Int, val name: String, val aliasClass: String, val re
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppIconsScreen(onBack: () -> Unit) {
-    androidx.activity.compose.BackHandler { onBack() }
     
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("strict_clock_prefs", Context.MODE_PRIVATE)

@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.activity.compose.BackHandler
 import com.hotaro.mascot.data.AlarmEntity
 import com.hotaro.mascot.ui.theme.*
 import java.util.Calendar
@@ -43,7 +42,6 @@ import com.hotaro.mascot.ui.challenges.QRScannerView
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupAlarmScreen(viewModel: AlarmViewModel? = null, alarm: AlarmEntity? = null, onBack: () -> Unit) {
-    BackHandler { onBack() }
     val currentTime = Calendar.getInstance()
     
     val timePickerState = rememberTimePickerState(

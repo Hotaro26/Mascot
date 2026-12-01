@@ -1,6 +1,5 @@
 package com.hotaro.mascot.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,7 +23,6 @@ import com.hotaro.mascot.ui.theme.ThemeManager
 
 @Composable
 fun ThemeModeScreen(onBack: () -> Unit) {
-    BackHandler { onBack() }
     val themeMode by ThemeManager.themeMode.collectAsState()
 
     Column(

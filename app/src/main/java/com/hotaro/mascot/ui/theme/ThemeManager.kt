@@ -1,5 +1,6 @@
 package com.hotaro.mascot.ui.theme
 
+import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -7,9 +8,38 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import com.hotaro.mascot.data.UserPreferencesRepository
 
+enum class NavBarStyle {
+    DEFAULT,
+    GLASS,
+    FLOATING,
+    CLASSIC
+}
+
 object ThemeManager {
+    private const val PREFS_NAME = "strict_clock_prefs"
+    private const val KEY_NAVBAR_STYLE = "nav_bar_style"
+
     private var repository: UserPreferencesRepository? = null
     private var scope: CoroutineScope? = null
+
+    private val _navBarStyle = MutableStateFlow(NavBarStyle.FLOATING)
+    val navBarStyle: StateFlow<NavBarStyle> = _navBarStyle.asStateFlow()
+
+    fun initNavBarStyle(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val styleStr = prefs.getString(KEY_NAVBAR_STYLE, NavBarStyle.FLOATING.name)
+        _navBarStyle.value = runCatching {
+            NavBarStyle.valueOf(styleStr ?: NavBarStyle.FLOATING.name)
+        }.getOrDefault(NavBarStyle.FLOATING)
+    }
+
+    fun setNavBarStyle(context: Context, style: NavBarStyle) {
+        _navBarStyle.value = style
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_NAVBAR_STYLE, style.name)
+            .apply()
+    }
 
     fun initialize(repo: UserPreferencesRepository, coroutineScope: CoroutineScope) {
         repository = repo
@@ -56,26 +86,8 @@ object ThemeManager {
 
     fun checkAiStatus(context: android.content.Context) {
         try {
-            val moduleInstallClient = com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(context)
-            val optionalModuleApi = com.google.mlkit.vision.barcode.BarcodeScanning.getClient()
-            moduleInstallClient.areModulesAvailable(optionalModuleApi)
-                .addOnSuccessListener { response ->
-                    if (response.areModulesAvailable()) {
-                        _aiStatus.value = "Ready and Verified"
-                    } else {
-                        _aiStatus.value = "Downloading AI Models..."
-                        val request = com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder()
-                            .addApi(optionalModuleApi)
-                            .build()
-                        moduleInstallClient.installModules(request)
-                            .addOnSuccessListener {
-                                _aiStatus.value = "Ready and Verified"
-                            }
-                    }
-                }
-                .addOnFailureListener {
-                    _aiStatus.value = "Play Services Error"
-                }
+            val hasModel = context.assets.list("")?.contains("mobilenet_v1.tflite") == true
+            _aiStatus.value = if (hasModel) "Ready and Verified (Offline)" else "Model Not Found"
         } catch (e: Exception) {
             _aiStatus.value = "Error checking AI"
         }

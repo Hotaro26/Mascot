@@ -1,7 +1,6 @@
 package com.hotaro.mascot.ui
 
 import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +18,6 @@ import com.hotaro.mascot.ui.theme.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClockFormatScreen(onBack: () -> Unit) {
-    BackHandler { onBack() }
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("strict_clock_prefs", Context.MODE_PRIVATE)
     

@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.activity.compose.BackHandler
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hotaro.mascot.ui.challenges.QRScannerView
@@ -59,7 +58,6 @@ fun saveQrs(context: Context, list: List<QrCodeModel>) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QrManagementScreen(onBack: () -> Unit) {
-    BackHandler { onBack() }
     val context = LocalContext.current
     var qrList by remember { mutableStateOf(loadQrs(context)) }
     

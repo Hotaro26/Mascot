@@ -18,14 +18,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.activity.compose.BackHandler
 import com.hotaro.mascot.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AiReadinessScreen(onBack: () -> Unit) {
     var showTargetsDialog by remember { mutableStateOf(false) }
-    BackHandler { onBack() }
     Scaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets.systemBars.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal + androidx.compose.foundation.layout.WindowInsetsSides.Top),
         topBar = {
@@ -59,7 +57,7 @@ fun AiReadinessScreen(onBack: () -> Unit) {
         ) {
             Spacer(modifier = Modifier.height(16.dp))
             
-            Text("Google Play Services AI", color = primaryDark, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text("Open-Source On-Device AI", color = primaryDark, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Spacer(modifier = Modifier.height(16.dp))
             
             Card(
@@ -71,21 +69,21 @@ fun AiReadinessScreen(onBack: () -> Unit) {
                         Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = primaryDark, modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text("Google ML Kit", color = onSurfaceDark, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                            Text("Image Labeling (Default Common)", color = onSurfaceVariantDark, fontSize = 14.sp)
+                            Text("TensorFlow Lite + ZXing", color = onSurfaceDark, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                            Text("MobileNet V1 Image Classifier & QR Scanner", color = onSurfaceVariantDark, fontSize = 14.sp)
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Security, contentDescription = null, tint = onSurfaceVariantDark, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text("100% Offline & Privacy Preserving", color = onSurfaceVariantDark, fontSize = 14.sp)
+                        Text("100% Open-Source & Offline (No Play Services)", color = onSurfaceVariantDark, fontSize = 14.sp)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Speed, contentDescription = null, tint = onSurfaceVariantDark, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text("Optimized 0 MB Unbundled Models", color = onSurfaceVariantDark, fontSize = 14.sp)
+                        Text("Bundled Local Model (~4.1 MB) • Instant Ready", color = onSurfaceVariantDark, fontSize = 14.sp)
                     }
                 }
             }
@@ -94,7 +92,7 @@ fun AiReadinessScreen(onBack: () -> Unit) {
             Text("Camera Challenge Targets", color = onSurfaceDark, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "These are the highly accurate targets supported by the Google Play Services model. You can select any of these when setting up a Camera strict mode task.",
+                "These are the targets supported by the bundled open-source MobileNet model. You can select any of these when setting up a Camera strict mode task.",
                 color = onSurfaceVariantDark, fontSize = 14.sp
             )
             Spacer(modifier = Modifier.height(16.dp))
